@@ -4,6 +4,7 @@ const path = require('path');
 const http = require('http');
 const https = require('https');
 const fs = require('fs');
+const crypto = require('crypto');
 const { listPrinters, printCurrent } = require('./hardware/impressora');
 const { printRaw, preaquece } = require('./hardware/raw');
 const { openDrawer } = require('./hardware/gaveta');
@@ -21,12 +22,22 @@ const arqCfg = () => path.join(app.getPath('userData'), 'orbe-config.json');
 const lerCfg = () => { try { return JSON.parse(fs.readFileSync(arqCfg(), 'utf8')); } catch (e) { return {}; } };
 const gravaCfg = o => { try { fs.writeFileSync(arqCfg(), JSON.stringify(Object.assign(lerCfg(), o))); } catch (e) {} };
 const buildDe = txt => { const x = /ORBE_BUILD\s*=\s*(\d{9,})/.exec(txt || ''); return x ? +x[1] : 0; };
-function indexAtual() { // cópia baixada (se existir) ou a que veio no instalador
+function indexAtual() { // cópia baixada (se existir e ainda bater) ou a que veio no instalador
   const baixado = path.join(pastaSis(), 'index.html');
-  try { if (fs.existsSync(baixado)) return baixado; } catch (e) {}
+  try {
+    if (fs.existsSync(baixado)) {
+      /* confere que ninguem mexeu no arquivo depois que ele foi aceito: a
+         marca e o resumo dos bytes gravado na hora em que a assinatura bateu.
+         Sem marca ou com marca diferente, o arquivo nao e usado. */
+      const marca = path.join(pastaSis(), 'index.html.sig');
+      const atual = crypto.createHash('sha256').update(fs.readFileSync(baixado)).digest('hex');
+      if (fs.existsSync(marca) && fs.readFileSync(marca, 'utf8').trim() === atual) return baixado;
+      try { fs.rmSync(baixado, { force: true }); fs.rmSync(marca, { force: true }); } catch (e) {}
+    }
+  } catch (e) {}
   return path.join(WWW, 'index.html');
 }
-function baixaTexto(url, ms, n) { // segue redirecionamentos (o Cloudflare troca /app/index.html por /app/)
+function baixaBuf(url, ms, n) { // segue redirecionamentos (o Cloudflare troca /app/index.html por /app/)
   n = n || 0;
   return new Promise(ok => {
     try {
@@ -35,27 +46,59 @@ function baixaTexto(url, ms, n) { // segue redirecionamentos (o Cloudflare troca
           r.resume();
           let prox; try { prox = new URL(r.headers.location, url).toString(); } catch (e) { return ok(null); }
           if (!/^https:/.test(prox)) return ok(null);
-          return baixaTexto(prox, ms, n + 1).then(ok);
+          return baixaBuf(prox, ms, n + 1).then(ok);
         }
         if (r.statusCode !== 200) { r.resume(); return ok(null); }
-        const partes = []; r.on('data', d => partes.push(d)); r.on('end', () => ok(Buffer.concat(partes).toString('utf8'))); r.on('error', () => ok(null));
+        const partes = []; r.on('data', d => partes.push(d)); r.on('end', () => ok(Buffer.concat(partes))); r.on('error', () => ok(null));
       });
       rq.on('timeout', () => { rq.destroy(); ok(null); }); rq.on('error', () => ok(null));
     } catch (e) { ok(null); }
   });
+}
+/* ===== Assinatura das atualizacoes =====================================
+   O app baixa o proprio sistema e o motor do WhatsApp e os executa. Antes,
+   as unicas conferencias eram de formato: tamanho minimo e duas palavras
+   presentes no texto. Quem controlasse aquele endereco rodava o que quisesse
+   na maquina de todo cliente, e o motor roda com poder total de Node.
+   Agora cada arquivo viaja com um arquivo .sig do lado, assinado com a chave
+   privada que mora so no segredo do GitHub. A chave publica abaixo so CONFERE
+   assinatura, nao cria nenhuma: deixa-la aqui dentro e inofensivo e e
+   justamente o ponto, porque ela precisa viajar dentro do instalador.
+   Regra: na duvida, RECUSA. Atualizacao sem assinatura nao entra. */
+const CHAVE_PUBLICA = `-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEAQjue0pvhexvQ8YkRkQknCs0js1fkvqJOws1amGgYf24=
+-----END PUBLIC KEY-----`;
+function assinaturaOk(buf, ass) {
+  try {
+    if (!buf || !ass) return false;
+    return crypto.verify(null, buf, crypto.createPublicKey(CHAVE_PUBLICA),
+      Buffer.from(String(ass).trim(), 'base64'));
+  } catch (e) { return false; }
+}
+/* baixa o arquivo e a assinatura dele, e so devolve se bater */
+async function baixaAssinado(url, ms) {
+  const buf = await baixaBuf(url + '?t=' + Date.now(), ms);
+  if (!buf) return null;
+  const sig = await baixaBuf(url + '.sig?t=' + Date.now(), ms);
+  if (!sig) return { erro: 'o site nao tem a assinatura deste arquivo' };
+  if (!assinaturaOk(buf, sig.toString('utf8'))) return { erro: 'a assinatura nao confere' };
+  return { buf: buf, txt: buf.toString('utf8') };
 }
 const arqSt = () => path.join(pastaSis(), 'status.json');
 const gravaSt = o => { try { fs.mkdirSync(pastaSis(), { recursive: true }); fs.writeFileSync(arqSt(), JSON.stringify(Object.assign({ em: new Date().toISOString() }, o))); } catch (e) {} };
 const lerSt = () => { try { return JSON.parse(fs.readFileSync(arqSt(), 'utf8')); } catch (e) { return null; } };
 async function atualizaSistema() {
   try {
-    const novo = (await baixaTexto(SITE_APP + '?t=' + Date.now(), 8000)) || (await baixaTexto(SITE_APP.replace(/index\.html$/, '') + '?t=' + Date.now(), 8000));
-    if (!novo) { gravaSt({ ok: false, motivo: 'sem resposta do site (internet fora ou endereço indisponível)' }); return false; }
+    const r = await baixaAssinado(SITE_APP, 8000);
+    if (!r) { gravaSt({ ok: false, motivo: 'sem resposta do site (internet fora ou endereço indisponível)' }); return false; }
+    if (r.erro) { gravaSt({ ok: false, motivo: 'atualização recusada: ' + r.erro }); return false; }
+    const novo = r.txt;
     if (novo.length < 300000 || !/<\/html>\s*$/i.test(novo) || !novo.includes('ORBE_VER')) { gravaSt({ ok: false, motivo: 'o arquivo recebido não é o sistema (' + novo.length + ' bytes)' }); return false; } // não é o sistema (erro/offline)
     let atual = ''; try { atual = fs.readFileSync(indexAtual(), 'utf8'); } catch (e) {}
     if (buildDe(novo) <= buildDe(atual)) { gravaSt({ ok: true, motivo: 'já está na versão mais nova', build: buildDe(atual) }); return false; } // só aceita se for mais novo
     fs.mkdirSync(pastaSis(), { recursive: true });
-    const tmp = path.join(pastaSis(), 'index.tmp'); fs.writeFileSync(tmp, novo); fs.renameSync(tmp, path.join(pastaSis(), 'index.html'));
+    const tmp = path.join(pastaSis(), 'index.tmp'); fs.writeFileSync(tmp, r.buf); fs.renameSync(tmp, path.join(pastaSis(), 'index.html'));
+    fs.writeFileSync(path.join(pastaSis(), 'index.html.sig'), crypto.createHash('sha256').update(r.buf).digest('hex'));
     gravaSt({ ok: true, motivo: 'atualizado para a versão nova', build: buildDe(novo) });
     return true;
   } catch (e) { gravaSt({ ok: false, motivo: 'erro ao atualizar: ' + (e && e.message || e) }); return false; }
@@ -69,12 +112,15 @@ const motorDe = txt => { const x = /ORBE_MOTOR\s*=\s*(\d+)/.exec(txt || ''); ret
 const motorBaixado = () => path.join(pastaSis(), 'whatsapp.js');
 async function atualizaMotor() {
   try {
-    const novo = await baixaTexto(SITE_MOTOR + '?t=' + Date.now(), 6000);
-    if (!novo || novo.length < 3000 || !novo.includes('criaWhatsapp') || !novo.includes('module.exports')) return false;
+    const r = await baixaAssinado(SITE_MOTOR, 6000);
+    if (!r || r.erro) return false;
+    const novo = r.txt;
+    if (novo.length < 3000 || !novo.includes('criaWhatsapp') || !novo.includes('module.exports')) return false;
     let atual = ''; try { atual = fs.readFileSync(fs.existsSync(motorBaixado()) ? motorBaixado() : path.join(__dirname, 'whatsapp.js'), 'utf8'); } catch (e) {}
     if (motorDe(novo) <= motorDe(atual)) return false;
     fs.mkdirSync(pastaSis(), { recursive: true });
-    const tmp = path.join(pastaSis(), 'motor.tmp'); fs.writeFileSync(tmp, novo); fs.renameSync(tmp, motorBaixado());
+    const tmp = path.join(pastaSis(), 'motor.tmp'); fs.writeFileSync(tmp, r.buf); fs.renameSync(tmp, motorBaixado());
+    fs.writeFileSync(motorBaixado() + '.sig', crypto.createHash('sha256').update(r.buf).digest('hex'));
     return true;
   } catch (e) { return false; }
 }
@@ -83,7 +129,17 @@ function carregaMotor() {
   try {
     const f = motorBaixado();
     if (fs.existsSync(f)) {
-      const src = fs.readFileSync(f, 'utf8');
+      /* este arquivo vira codigo rodando com poder total. Qualquer processo da
+         maquina que consiga escrever nele teria execucao no proximo inicio, por
+         isso a marca e conferida aqui tambem, e nao so na hora de baixar. */
+      const bruto = fs.readFileSync(f);
+      const marca = f + '.sig';
+      const atual = crypto.createHash('sha256').update(bruto).digest('hex');
+      if (!fs.existsSync(marca) || fs.readFileSync(marca, 'utf8').trim() !== atual) {
+        try { fs.rmSync(f, { force: true }); fs.rmSync(marca, { force: true }); } catch (e) {}
+        return { fn: require('./whatsapp').criaWhatsapp, extra: false, ver: 0 };
+      }
+      const src = bruto.toString('utf8');
       if (motorDe(src) > motorDe(fs.readFileSync(emb, 'utf8')) && motorDe(src) > motorRuim()) {
         const Module = require('module'); const m = new Module(f, module);
         m.filename = emb; m.paths = Module._nodeModulePaths(__dirname); m._compile(src, emb);   // acha qrcode/pino do instalador
