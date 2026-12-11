@@ -185,7 +185,7 @@ function criaWhatsapp({ pasta, avisa, aoMsg }) {
       let versao; try { versao = (await B.fetchLatestBaileysVersion()).version; } catch (e) {}
       const logger = require('pino')({ level: 'silent' });
       muda({ estado: 'conectando', qr: '', msg: '' });
-      sock = makeWASocket({ auth: state, version: versao, logger, printQRInTerminal: false, browser: ['ORBE', 'Desktop', '1.0'], markOnlineOnConnect: false, syncFullHistory: false, msgRetryCounterCache: cacheTent, getMessage: async key => (key && enviadas.get(key.id)) || undefined });
+      sock = makeWASocket({ auth: state, version: versao, logger, browser: ['ORBE', 'Desktop', '1.0'], markOnlineOnConnect: false, syncFullHistory: false, msgRetryCounterCache: cacheTent, getMessage: async key => (key && enviadas.get(key.id)) || undefined });
       sock.ev.on('creds.update', saveCreds);
       ['contacts.upsert', 'contacts.update', 'chats.phoneNumberShare'].forEach(ev => { try { sock.ev.on(ev, a => aprendeLista(Array.isArray(a) ? a : [a])); } catch (e) {} });
       try { sock.ev.on('lid-mapping.update', a => { const arr = Array.isArray(a) ? a : (a && a.mappings) || Object.entries(a || {}).map(([lid, pn]) => ({ lid, pn })); arr.forEach(x => x && aprende(x.lid || x.id, x.pn || x.phoneNumber)); }); } catch (e) {}
