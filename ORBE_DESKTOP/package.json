@@ -27,6 +27,8 @@
       "main.js",
       "preload.js",
       "whatsapp.js",
+      "loja.js",
+      "diario.js",
       "hardware/**",
       "www/**",
       "package.json"

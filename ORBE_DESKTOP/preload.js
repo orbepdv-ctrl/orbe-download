@@ -21,6 +21,14 @@ contextBridge.exposeInMainWorld('orbeDesktop', {
   verificarAtualizacao: () => ipcRenderer.invoke('upd:verificar'),
   openDrawer: o => ipcRenderer.invoke('drawer', o),    // { host, port, printer }
   scaleRead: o => ipcRenderer.invoke('scale', o),      // { port, baud }
+  loja: {                                               // rede da loja (Fase 1): celulares e estações pela rede local
+    estado: () => ipcRenderer.invoke('loja:estado'),
+    ligar: on => ipcRenderer.invoke('loja:ligar', on),
+    codigo: o => ipcRenderer.invoke('loja:codigo', o),   // { nome, eid } -> { codigo, endereco, ate }
+    bloquear: o => ipcRenderer.invoke('loja:bloquear', o), // { n, bloq }
+    fixarIp: () => ipcRenderer.invoke('loja:fixarIp'),
+    sincroniza: o => ipcRenderer.invoke('loja:sincroniza', o) // { eid, eventos } -> { r, mesas, ultima } (Fase 2: mesas)
+  },
   wa: {
     status: () => ipcRenderer.invoke('wa:status'),
     conectar: () => ipcRenderer.invoke('wa:conectar'),

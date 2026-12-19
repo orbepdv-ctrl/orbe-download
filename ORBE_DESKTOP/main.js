@@ -152,6 +152,23 @@ function carregaMotor() {
 const arqRuim = () => path.join(pastaSis(), 'motor-ruim.txt');
 const motorRuim = () => { try { return +fs.readFileSync(arqRuim(), 'utf8') || 0; } catch (e) { return 0; } };
 
+// entrega um arquivo do sistema (usado pelo servidor deste computador e pela rede da loja)
+function entregaArquivo(req, res, caminho) {
+  let p; try { p = decodeURIComponent(caminho || '/'); } catch (e) { res.writeHead(400); return res.end(); }
+  if (p.endsWith('/')) p += 'index.html';
+  let f = path.normalize(path.join(WWW, p));
+  if (!f.startsWith(WWW)) { res.writeHead(403); return res.end(); }
+  if (path.basename(f) === 'index.html' && path.dirname(f) === WWW) f = indexAtual();
+  fs.readFile(f, (e, d) => {
+    if (e) { res.writeHead(404); return res.end('Não encontrado'); }
+    res.writeHead(200, { 'Content-Type': MIME[path.extname(f)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.end(req.method === 'HEAD' ? undefined : d);
+  });
+}
+// rede da loja (Fase 1): desligada por padrão; liga em Loja e Equipe > Aparelhos
+let loja = null;
+const lojaPronta = () => { if (!loja) loja = require('./loja').criaLoja({ pasta: app.getPath('userData'), servir: entregaArquivo }); return loja; };
+
 function sobeServidor() {
   return new Promise((ok, erro) => {
     server = http.createServer((req, res) => {
@@ -271,6 +288,7 @@ else {
     const baixando = Promise.all([atualizaSistema(), atualizaMotor()]);
     await Promise.race([baixando, new Promise(r => setTimeout(r, 10000))]); // sem internet ou lenta: abre com a versão que já tem
     criaJanela();
+    try { lojaPronta().iniciar(); } catch (e) {} // só sobe se o dono já tiver ligado a rede da loja
     setTimeout(preaquece, 3000); // deixa o motor de impressão pronto (cupom sai na hora)
     // se a versão nova terminar de baixar depois que a janela abriu, avisa o sistema (botão "Atualizar agora")
     baixando.then(() => avisaSeNova()).catch(() => {});
@@ -288,7 +306,7 @@ else {
     } }) : opcoes);
     wa.aoIniciar();
   });
-  app.on('window-all-closed', () => { if (server) server.close(); app.quit(); });
+  app.on('window-all-closed', () => { if (server) server.close(); try { if (loja) loja.parar(); } catch (e) {} app.quit(); });
 }
 
 // ---- ponte com o sistema (preload.js expõe como window.orbeDesktop) ----
@@ -311,3 +329,9 @@ ipcMain.handle('wa:mensagens', (_e, jid) => (wa ? wa.mensagens(jid) : []));
 ipcMain.handle('wa:responder', (_e, o) => (wa ? wa.responder(o || {}) : { ok: false, motivo: 'desconectado' }));
 ipcMain.handle('wa:responderImagem', (_e, o) => (wa ? wa.responderImagem(o || {}) : { ok: false, motivo: 'desconectado' }));
 ipcMain.handle('wa:lido', (_e, jid) => (wa ? wa.lido(jid) : true));
+ipcMain.handle('loja:estado', () => lojaPronta().estado());
+ipcMain.handle('loja:ligar', (_e, on) => lojaPronta().ligar(!!on));
+ipcMain.handle('loja:codigo', (_e, o) => lojaPronta().novoCodigo(o || {}));
+ipcMain.handle('loja:bloquear', (_e, o) => lojaPronta().bloquear((o || {}).n, (o || {}).bloq));
+ipcMain.handle('loja:fixarIp', () => lojaPronta().fixarIpAtual());
+ipcMain.handle('loja:sincroniza', (_e, o) => lojaPronta().sincroniza((o || {}).eid, (o || {}).eventos));
