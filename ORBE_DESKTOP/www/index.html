@@ -180,7 +180,7 @@ body.novo #side h4{background:transparent;color:#a9b6d3;font-size:11px;letter-sp
 <div id="bk"></div><div id="ov"></div><div id="toast" role="status"></div>
 <script>
 /* ===== Numero de venda com dois caixas ================================
-   O GLOW tem servidor: o terminal PEDE o numero e o servidor entrega um de
+   Um sistema com servidor central: o terminal PEDE o numero e o servidor entrega um de
    cada vez, entao dois caixas nunca recebem o mesmo. O ORBE nao tem: cada
    maquina guarda a loja inteira e soma +1 no proprio contador.
    Dois caixas no MESMO computador sempre estiveram seguros: e um programa
@@ -261,7 +261,7 @@ function lista(){$("main").innerHTML=`<h1>Cadastros &gt; Lojas</h1><div class="t
 function tab(){const q=Q.toLowerCase().trim(),L=ST.lojas.filter(l=>!q||bsc(q,[l.fant,l.razao,l.cnpj]));
  $("lt").innerHTML=L.length?`<table><thead><tr><th>Nome fantasia</th><th>Razão social / Nome</th><th>CNPJ / CPF</th><th>Cidade / UF</th><th>Regime tributário</th></tr></thead><tbody>${L.map(l=>`<tr data-id="${l.id}"><td>${esc(l.fant)}</td><td>${esc(l.razao)}</td><td>${esc(l.cnpj)}</td><td>${esc((l.end||{}).cid||"–")} / ${esc((l.end||{}).uf||"–")}</td><td>${esc(l.regime||"–")}</td></tr>`).join("")}</tbody></table>`:`<div class="empty">${ST.lojas.length?"Nenhuma loja encontrada para essa busca.":"Nenhuma loja cadastrada. Use “Nova Loja” para cadastrar."}</div>`;
  $("lt").querySelectorAll("tr[data-id]").forEach(r=>r.onclick=()=>modal(ST.lojas.find(l=>l.id==r.dataset.id)))}
-// ---- Lojas: abas Configurações e Franquia (proposta nossa: o Glow não mostra o conteúdo dessas abas)
+// ---- Lojas: abas Configurações e Franquia (conteúdo das abas)
 const SEGS=["LIMPEZA","MATERIAIS DE CONSTRUÇÃO","CHURRASCARIA / ALIMENTAÇÃO","PET / VETERINÁRIA","OUTRO"],IMPS=["Térmica 80 mm","Térmica 58 mm","A4 (impressora comum)"];
 function cfgTab(l){const c=l.cfg||{};
  return `<div class="row"><label>Segmento<select class="in" id="gseg"><option value="">—</option>${SEGS.map(x=>`<option ${x==c.seg?"selected":""}>${x}</option>`).join("")}</select></label><label>Cor da loja nos relatórios<select class="in" id="gcor">${COR.map(x=>`<option ${x[0]==(c.cor||"Branco")?"selected":""}>${x[0]}</option>`).join("")}</select></label><span class="cdot" id="gdot" style="background:${corHex(c.cor)};width:26px;height:26px;align-self:flex-end;margin:0 0 4px"></span></div>
@@ -270,11 +270,11 @@ function cfgTab(l){const c=l.cfg||{};
  <div class="row">${f("Cabeçalho do cupom (linha 2)","gcab2",c.cab2||"","w2",'maxlength="48"')}${f("Rodapé do cupom e do orçamento","grod",c.rod||"","w2",'maxlength="80" placeholder="ex.: Obrigado pela preferência!"')}</div>
  <div class="row"><label>Impressão padrão<select class="in" id="gimp">${IMPS.map(x=>`<option ${x==(c.imp||IMPS[0])?"selected":""}>${x}</option>`).join("")}</select></label>${f("Vias do comprovante","gvias",c.vias||"1","s2","inputmode=numeric")}${f("Validade do orçamento (dias)","gval",c.valid||"7","s","inputmode=numeric")}</div>
  <div class="row">${f("Desconto máximo sem senha (%)","gdesc",c.descmax||"","s","inputmode=decimal")}<label class="ck"><input type="checkbox" id="gsemest" ${c.bloqest?"checked":""}> Bloquear venda sem estoque em TODOS os produtos</label><label class="ck"><input type="checkbox" id="gcli" ${c.cliobr?"checked":""}> Exigir cliente cadastrado na venda</label></div>
- <p class="hint">Estas opções são uma proposta nossa (o Glow não mostra o conteúdo desta aba). Elas valem para esta loja no PDV Caixa. A escolha da impressora em si é feita no computador do caixa.</p>`}
+ <p class="hint">Estas opções valem para esta loja no PDV Caixa. A escolha da impressora em si é feita no computador do caixa.</p>`}
 function cfgLiga(){const l=M;$("gcor").onchange=e=>{$("gdot").style.background=corHex(e.target.value)};if($("glogob")){$("glogob").onclick=()=>$("glogof").click();if($("glogox"))$("glogox").onclick=()=>{cfgLe();l.cfg.logo="";desenha()};
  $("glogof").onchange=e=>{const fl=e.target.files[0];if(!fl)return;const im=new Image(),u=URL.createObjectURL(fl);im.onload=()=>{const k=Math.min(1,320/Math.max(im.width,im.height)),c=document.createElement("canvas");c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext("2d").drawImage(im,0,0,c.width,c.height);cfgLe();l.cfg.logo=c.toDataURL("image/png");URL.revokeObjectURL(u);desenha()};im.onerror=()=>toast("Não foi possível ler essa imagem.");im.src=u}}}
 function cfgLe(){if(!$("gseg"))return;const g=i=>$(i).value.trim(),c=M.cfg=M.cfg||{};Object.assign(c,{seg:g("gseg"),cor:g("gcor"),fone:g("gfone"),cab1:g("gcab1").toUpperCase(),cab2:g("gcab2").toUpperCase(),rod:g("grod"),imp:g("gimp"),vias:g("gvias"),valid:g("gval"),descmax:g("gdesc"),bloqest:$("gsemest").checked,cliobr:$("gcli").checked})}
-function frqTab(l){const q=l.frq||{};return `<div class="row">${f("Franqueado / responsável","qnome",q.nome||"","w2")}${f("Início do contrato","qini",q.ini||"","s",'type="date"')}${f("Dia do acerto dos royalties","qdia",q.dia||"","s2","inputmode=numeric")}</div><p class="hint">O percentual de royalties fica na aba Cadastro. Esta aba só aparece quando a loja é marcada como Franquia. Conteúdo proposto por nós (não aparece nos prints do Glow).</p>`}
+function frqTab(l){const q=l.frq||{};return `<div class="row">${f("Franqueado / responsável","qnome",q.nome||"","w2")}${f("Início do contrato","qini",q.ini||"","s",'type="date"')}${f("Dia do acerto dos royalties","qdia",q.dia||"","s2","inputmode=numeric")}</div><p class="hint">O percentual de royalties fica na aba Cadastro. Esta aba só aparece quando a loja é marcada como Franquia.</p>`}
 function frqLe(){if(!$("qnome"))return;M.frq={nome:$("qnome").value.trim().toUpperCase(),ini:$("qini").value,dia:$("qdia").value.trim()}}
 // ---- janela "Loja" (aba Cadastro, conforme a referência)
 let M=null,mt="c";
@@ -701,8 +701,8 @@ function prCorpo(){const p=M;
  <div class="row">${f("Estoque Atual","pest",String(p.est||0).replace(".",","),"s",'inputmode="decimal"')}${f("Estoque Mínimo","pmin",String(p.estmin||0).replace(".",","),"s",'inputmode="decimal"')}${f("Preço de Custo (R$)","pcusto",v2(p.custo),"s",'inputmode="decimal" placeholder="0,00"')}${ATAC.includes(p.unid)?f("Preço Atacado (R$)","patac",v2(p.atac),"s",'inputmode="decimal" placeholder="0,00"'):`<span class="hint">Preço de atacado só aparece para unidade CX, FARDO ou GALÃO.</span>`}</div>
  <div class="row"><label class="w3">Marca${selLista("pmarca","marcas",p.marca)}</label><label class="w3">Fornecedor${selLista("pforn","forns",p.forn)}</label><label class="w3">Localização na loja${selLista("ploc","locs",p.loc)}</label></div><div id="qadd"></div>`;
  if(PRT=="fis"){const F=p.fis;
-  /* Atalhos de tributação. A ideia veio do Glow, que tem dois botoes prontos
-     ("producao propria" e "produto revendido"). A diferenca: o Glow carimba o
+  /* Atalhos de tributação. Ideia comum em outros PDVs: dois botoes prontos
+     ("producao propria" e "produto revendido"). A diferenca: la se carimba o
      codigo na mao (ICMS 102, CFOP 5102). Aqui o atalho so escolhe O TIPO; o
      codigo continua saindo do que o contador preencheu em Config Impostos
      PDV, por regime. Assim o atalho nunca inventa numero fiscal — e ainda
@@ -1058,12 +1058,12 @@ function fiscCods(p){const r=regDe(p),F=FC()[r]||{},i=(F.icms||{})[p.fis.grp]||{
 /* O que o atalho vai gravar de verdade, com o regime da loja deste produto.
    Mostrado no proprio botao: se o contador ainda nao preencheu, o botao diz
    isso em vez de dar a impressao de que ja esta resolvido. */
-/* O ponto do Glow: os dois botoes existem justamente para NAO precisar de
+/* O ponto: os dois botoes existem justamente para NAO precisar de
    contador no dia a dia — sao os dois casos faceis de um bar. Entao, quando
    a tabela ainda esta vazia, o atalho nao pode so reclamar: ele oferece o
    padrao do Simples Nacional, escrito no proprio botao ANTES do clique, para
    a pessoa ver o que vai entrar.
-   A diferenca para o Glow: la o codigo e carimbado produto a produto, e
+   A diferenca: em outros sistemas o codigo e carimbado produto a produto, e
    corrigir depois significa abrir os 300 produtos. Aqui o atalho grava em
    Config Impostos PDV, num lugar so: o contador corrige ali e todos os
    produtos acompanham.
@@ -1831,7 +1831,7 @@ function vgCaixas(){VGR=vgCaixas;const ids=vgLojas().map(l=>l.id),L=CX().filter(
  document.querySelectorAll("#main tr[data-c]").forEach(r=>r.onclick=()=>{const c=CX().find(x=>x.id==r.dataset.c),R=pxResumo(c),D=fechDados(c),ln=(a,b)=>`<tr><td>${a}</td><td style="text-align:right"><b>${b}</b></td></tr>`;
   $("ov").innerHTML=`<div class="ov"><div class="dlg" style="max-width:520px"><h2>Caixa ${c.num?"(fechamento nº "+c.num+")":"aberto"}</h2><p class="hint">${esc(vgNome.loja(c.loja))} · ${esc(vgNome.usr(c.user))} · ${dataH(c.aberto)}${c.fechado?" a "+dataH(c.fechado):""}</p><table><tbody>${ln("Faturamento",brl(R.total))}${ln("Vendas",D.ok.length)}${ln("Abertura",brl(c.abertura))}${ln("Suprimentos / sangrias",brl(R.sup)+" / "+brl(R.san))}${ln("Dinheiro esperado na gaveta",brl(R.gaveta))}${R.devT?ln("Devoluções",brl(R.devT)):""}${R.recT?ln("Recebimento de títulos",brl(R.recT)):""}${ln("A receber (boleto/prazo)",brl(D.rec))}${c.obs?ln("Observação",esc(c.obs)):""}</tbody></table><div class="foot"><div><button class="btn" id="cancel">Fechar</button></div>${c.fechado?'<button class="btn p" id="cprt">Imprimir relatório de fechamento</button>':""}</div></div></div>`;
   $("cancel").onclick=fecha;if($("cprt"))$("cprt").onclick=()=>pxImprime(fechRel(c,ST.pag.map(f=>({f,ap:(c.apurado||{})[f.id]||0}))))})}
-// ===== Financeiro (como no Glow): categorias, contas, receitas, despesas, a receber/pagar, plano de contas, DRE, extrato, fluxo
+// ===== Financeiro: categorias, contas, receitas, despesas, a receber/pagar, plano de contas, DRE, extrato, fluxo
 const MESES=["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
 const mesTxt=k=>MESES[+k.slice(5)-1]+" "+k.slice(0,4),mesKey=t=>{const d=new Date(t);return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")};
 const FN={mes:mesKey(Date.now()),de:"",ate:"",cat:"",forn:"",rec:"",conta:"",ano:new Date().getFullYear(),nd:false,det:false,mod:"prev",tipo:"comp",col:{}};
@@ -2097,7 +2097,7 @@ Object.assign(RET,{"financeiro.visao_geral":()=>finVisao(),"financeiro.receitas"
 SIDES.financeiro=[[null,["Visão Geral"]],["Competência",["Receitas","Despesas","Plano de Contas","DRE","DRE Analítico"]],["Caixa",["Contas a Receber","Contas a Pagar","Custo Fixo","Extrato","Conciliação","Fluxo de Caixa"]],["Cadastros",["Categorias","Contas Bancárias"]]];
 SIDES.vendas=[[null,["Visão Geral","Conferência de Turnos","Notas Fiscais"]],["Salão",["Por Garçom"]],["Online",["Pedidos Loja"]],["Faturamento",["Faturamento","Operações","Caixas"]],["Controle",["Auditoria"]]];
 
-// ===== Vendas (como no Glow): Faturamento, Operações, Caixas, Conferência de Turnos
+// ===== Vendas: Faturamento, Operações, Caixas, Conferência de Turnos
 const z2=x=>(+x||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}),vgIds=()=>vgLojas().map(l=>l.id),vgDia=()=>{const m={};VD().filter(v=>vgIds().includes(v.loja)&&inPer(isoDia(v.ts))).forEach(v=>{(m[isoDia(v.ts)]=m[isoDia(v.ts)]||[]).push(v)});return m};
 function vgFat(){VGR=vgFat;const D=vgDia(),dias=Object.keys(D).sort(),pagF=FN.vis=="forma",F=ST.pag;
  const calc=L=>{const ok=L.filter(v=>v.status=="ok"),bruta=r2(ok.reduce((s,v)=>s+v.sub,0)),canc=r2(L.filter(v=>v.status!="ok").reduce((s,v)=>s+v.total,0)),desc=r2(ok.reduce((s,v)=>s+(v.desc||0),0)),cort=r2(ok.reduce((s,v)=>s+v.pags.filter(p=>p.tipo=="Cortesia").reduce((a,p)=>a+p.valor,0),0)),fiado=r2(ok.reduce((s,v)=>s+v.pags.filter(p=>p.tipo=="A prazo (fiado)").reduce((a,p)=>a+p.valor,0),0)),dev=r2(ok.reduce((s,v)=>s+(v.devT||0),0)),forma=F.map(f=>r2(ok.reduce((s,v)=>s+v.pags.filter(p=>p.forma==f.id).reduce((a,p)=>a+p.valor,0),0)));return {n:ok.length,prod:bruta,canc,bruta,desc,cort,fiado,dev,liq:r2(bruta-desc-cort-dev),forma}};
