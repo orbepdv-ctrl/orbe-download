@@ -273,6 +273,18 @@ ipcMain.handle('waweb:encaixar', (e, r) => {
     return true;
   } catch (err) { try { waViewMostra(false); } catch (e2) {} return false; }
 });
+// 30/12: abre a conversa de UM cliente no WhatsApp encaixado do ORBE (o mesmo do Delivery > Conversas).
+// So aceita numero (10 a 15 digitos) e texto; o endereco e sempre o do WhatsApp Web.
+ipcMain.handle('waweb:conversa', (e, o) => {
+  try {
+    const f = String((o && o.fone) || '').replace(/\D/g, '');
+    if (f.length < 10 || f.length > 15) return false;
+    const t = String((o && o.texto) || '').slice(0, 4000);
+    const v = waViewCria(); if (!v) return false;
+    v.webContents.loadURL('https://web.whatsapp.com/send?phone=' + f + (t ? '&text=' + encodeURIComponent(t) : ''), { userAgent: UA_CHROME });
+    return true;
+  } catch (err) { return false; }
+});
 ipcMain.handle('waweb:esconder', () => { try { waViewMostra(false); } catch (e) {} return true; });
 ipcMain.handle('waweb:encaixavel', () => { try { return !!require('electron').WebContentsView; } catch (e) { return false; } });
 app.on('before-quit', () => { saindo = true; });
