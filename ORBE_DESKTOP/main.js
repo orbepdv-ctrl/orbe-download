@@ -285,6 +285,18 @@ ipcMain.handle('waweb:conversa', (e, o) => {
     return true;
   } catch (err) { return false; }
 });
+// 30/12: mesma conversa, mas na JANELA do WhatsApp do ORBE (para quem nao usa o Delivery). Mesma conta (persist:whatsapp).
+ipcMain.handle('waweb:conversaJanela', (e, o) => {
+  try {
+    const f = String((o && o.fone) || '').replace(/\D/g, '');
+    if (f.length < 10 || f.length > 15) return false;
+    const t = String((o && o.texto) || '').slice(0, 4000);
+    abreWaWeb();
+    if (!waWin || waWin.isDestroyed()) return false;
+    waWin.loadURL('https://web.whatsapp.com/send?phone=' + f + (t ? '&text=' + encodeURIComponent(t) : ''), { userAgent: UA_CHROME });
+    return true;
+  } catch (err) { return false; }
+});
 ipcMain.handle('waweb:esconder', () => { try { waViewMostra(false); } catch (e) {} return true; });
 ipcMain.handle('waweb:encaixavel', () => { try { return !!require('electron').WebContentsView; } catch (e) { return false; } });
 // ---- 30/12: o PROGRAMA (esta parte instalada) também se atualiza sozinho ----

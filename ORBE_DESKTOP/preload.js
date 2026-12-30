@@ -19,6 +19,7 @@ contextBridge.exposeInMainWorld('orbeDesktop', {
   esconderWhatsApp: () => ipcRenderer.invoke('waweb:esconder'),
   whatsappEncaixavel: () => ipcRenderer.invoke('waweb:encaixavel'),
   conversaWhatsApp: o => ipcRenderer.invoke('waweb:conversa', o),   // { fone, texto }
+  conversaWhatsAppJanela: o => ipcRenderer.invoke('waweb:conversaJanela', o),   // { fone, texto }
   aoWaNaoLidas: fn => ipcRenderer.on('waweb:naolidas', (e, n) => fn(n)),
   verificarAtualizacao: () => ipcRenderer.invoke('upd:verificar'),
   openDrawer: o => ipcRenderer.invoke('drawer', o),    // { host, port, printer }
