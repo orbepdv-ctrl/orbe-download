@@ -335,3 +335,29 @@ ipcMain.handle('loja:codigo', (_e, o) => lojaPronta().novoCodigo(o || {}));
 ipcMain.handle('loja:bloquear', (_e, o) => lojaPronta().bloquear((o || {}).n, (o || {}).bloq));
 ipcMain.handle('loja:fixarIp', () => lojaPronta().fixarIpAtual());
 ipcMain.handle('loja:sincroniza', (_e, o) => lojaPronta().sincroniza((o || {}).eid, (o || {}).eventos));
+
+// ---- cópias de segurança em pasta (30/12, depois do apagão da UNISHOP) ----
+// O sistema manda o JSON; aqui só grava/lista/lê/apaga DENTRO de
+// Documentos\ORBE\Backups\<empresa>. Só mexe em arquivos com o nome no padrão
+// das cópias (copia-AAAA-MM-DD-HHhMMmSS[-antes-de-trocar].json).
+const BK_ARQ = /^copia-\d{4}-\d{2}-\d{2}-\d{2}h\d{2}m\d{2}(-antes-de-trocar)?\.json$/;
+const bkRaiz = () => path.join(app.getPath('documents'), 'ORBE', 'Backups');
+const bkPasta = o => {
+  const nome = String((o && o.empresa) || '').replace(/[<>:"/\\|?*\x00-\x1f]/g, '').replace(/[. ]+$/, '').trim().slice(0, 60);
+  const eid = String((o && o.eid) || '').replace(/[^A-Za-z0-9_-]/g, '').slice(0, 8);
+  return path.join(bkRaiz(), nome || ('empresa-' + (eid || 'local')));
+};
+const bkArq = o => { const a = String((o && o.arq) || ''); if (!BK_ARQ.test(a)) throw new Error('nome de arquivo inválido'); return path.join(bkPasta(o), a); };
+ipcMain.handle('bk:gravar', async (_e, o) => {
+  try { const f = bkArq(o); fs.mkdirSync(path.dirname(f), { recursive: true }); const tmp = f + '.tmp'; fs.writeFileSync(tmp, String(o.json || '')); fs.renameSync(tmp, f); return { ok: true, pasta: path.dirname(f) }; }
+  catch (e) { return { ok: false, motivo: String(e.message || e) }; }
+});
+ipcMain.handle('bk:apagar', async (_e, o) => { try { const f = bkArq(o); if (fs.existsSync(f)) fs.unlinkSync(f); return { ok: true }; } catch (e) { return { ok: false, motivo: String(e.message || e) }; } });
+ipcMain.handle('bk:ler', async (_e, o) => { try { return { ok: true, json: fs.readFileSync(bkArq(o), 'utf8') }; } catch (e) { return { ok: false, motivo: String(e.message || e) }; } });
+ipcMain.handle('bk:listar', async (_e, o) => {
+  try { const p = bkPasta(o); if (!fs.existsSync(p)) return { ok: true, arqs: [] };
+    const arqs = fs.readdirSync(p).filter(a => BK_ARQ.test(a)).map(a => { const s = fs.statSync(path.join(p, a)); return { arq: a, kb: Math.round(s.size / 1024), em: s.mtimeMs }; }).sort((a, b) => b.em - a.em);
+    return { ok: true, arqs }; }
+  catch (e) { return { ok: false, arqs: [], motivo: String(e.message || e) }; }
+});
+ipcMain.handle('bk:abrir', async (_e, o) => { try { const p = bkPasta(o); if (!fs.existsSync(p)) return { ok: false }; const r = await require('electron').shell.openPath(p); return { ok: !r }; } catch (e) { return { ok: false }; } });

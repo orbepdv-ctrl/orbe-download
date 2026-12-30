@@ -21,6 +21,13 @@ contextBridge.exposeInMainWorld('orbeDesktop', {
   verificarAtualizacao: () => ipcRenderer.invoke('upd:verificar'),
   openDrawer: o => ipcRenderer.invoke('drawer', o),    // { host, port, printer }
   scaleRead: o => ipcRenderer.invoke('scale', o),      // { port, baud }
+  backup: {                                             // cópias de segurança em Documentos\ORBE\Backups\<empresa>
+    gravar: o => ipcRenderer.invoke('bk:gravar', o),     // { eid, empresa, arq, json }
+    apagar: o => ipcRenderer.invoke('bk:apagar', o),     // { eid, empresa, arq }
+    ler: o => ipcRenderer.invoke('bk:ler', o),           // { eid, empresa, arq } -> { ok, json }
+    listar: o => ipcRenderer.invoke('bk:listar', o),     // { eid, empresa } -> { ok, arqs:[{arq,kb,em}] }
+    abrir: o => ipcRenderer.invoke('bk:abrir', o)        // abre a pasta no Explorer
+  },
   loja: {                                               // rede da loja (Fase 1): celulares e estações pela rede local
     estado: () => ipcRenderer.invoke('loja:estado'),
     ligar: on => ipcRenderer.invoke('loja:ligar', on),
