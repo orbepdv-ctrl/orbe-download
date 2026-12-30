@@ -2,7 +2,7 @@ name: Publicar instalador do ORBE (Windows)
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches: [main, "claude/**"]
     paths: ["ORBE_DESKTOP/**", ".github/workflows/publicar-instalador.yml"]
 permissions:
   contents: write
@@ -19,12 +19,28 @@ jobs:
           cd ORBE_DESKTOP
           npm install
           npx electron-builder --win --x64 --publish never
-          cp dist/*.exe ../ORBE-Instalador.exe
+          V=$(node -p "require('./package.json').version")
+          cp "dist/ORBE-Setup-$V.exe" ../ORBE-Instalador.exe
+      # Confere que a atualizacao sozinha do programa vai funcionar (antes de publicar)
+      - name: Conferir a atualizacao automatica
+        shell: bash
+        run: |
+          cd ORBE_DESKTOP
+          V=$(node -p "require('./package.json').version")
+          echo "--- dist/latest.yml"; cat dist/latest.yml
+          grep -q "^version: $V$" dist/latest.yml || { echo "FALHA: latest.yml sem a versao $V"; exit 1; }
+          grep -q "path: ORBE-Setup-$V.exe" dist/latest.yml || { echo "FALHA: latest.yml nao aponta pro instalador"; exit 1; }
+          echo "--- app-update.yml (dentro do programa)"; cat dist/win-unpacked/resources/app-update.yml
+          grep -q "releases/latest/download" dist/win-unpacked/resources/app-update.yml || { echo "FALHA: app-update.yml sem o endereco"; exit 1; }
+          npx --yes @electron/asar list dist/win-unpacked/resources/app.asar | grep -q "node_modules[\\/]electron-updater[\\/]package.json" || { echo "FALHA: electron-updater nao foi junto"; exit 1; }
+          node -e "const h=require('crypto').createHash('sha512').update(require('fs').readFileSync('dist/ORBE-Setup-$V.exe')).digest('base64');const y=require('fs').readFileSync('dist/latest.yml','utf8');if(!y.includes(h)){console.log('FALHA: resumo do instalador nao bate');process.exit(1)}console.log('OK: resumo (sha512) do instalador bate com o latest.yml')"
+          echo "OK: atualizacao automatica conferida para a versao $V"
       - name: Publicar no endereço fixo (Releases)
+        if: github.ref == 'refs/heads/main'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           V=$(node -p "require('./ORBE_DESKTOP/package.json').version")
           TAG="v$V-${{ github.run_number }}"
-          gh release create "$TAG" ORBE-Instalador.exe --repo "${{ github.repository }}" --title "ORBE para Windows $V (build ${{ github.run_number }})" --notes "Instalador do ORBE para Windows. O sistema se atualiza sozinho ao abrir." --latest
+          gh release create "$TAG" ORBE-Instalador.exe "ORBE_DESKTOP/dist/ORBE-Setup-$V.exe" ORBE_DESKTOP/dist/latest.yml --repo "${{ github.repository }}" --title "ORBE para Windows $V (build ${{ github.run_number }})" --notes "Instalador do ORBE para Windows. O sistema e o programa se atualizam sozinhos." --latest

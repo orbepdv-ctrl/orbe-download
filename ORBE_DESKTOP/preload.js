@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('orbeDesktop', {
   printRaw: o => ipcRenderer.invoke('printRaw', o),     // { printer | host, port, b64 } -> ESC/POS direto
   aoAtualizar: fn => ipcRenderer.on('upd:pronta', (_e, x) => fn(x)),   // versão nova baixada: { ver }
   aplicarAtualizacao: () => ipcRenderer.invoke('upd:aplicar'),
+  aoProgramaNovo: fn => ipcRenderer.on('upd:programa', (_e, x) => fn(x)),   // programa novo baixado: instala ao fechar o ORBE
   abrirWhatsApp: () => ipcRenderer.invoke('waweb:abrir'),
   encaixarWhatsApp: r => ipcRenderer.invoke('waweb:encaixar', r),
   esconderWhatsApp: () => ipcRenderer.invoke('waweb:esconder'),

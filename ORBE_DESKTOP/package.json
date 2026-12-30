@@ -1,7 +1,7 @@
 {
   "name": "orbe-desktop",
   "productName": "ORBE",
-  "version": "1.0.8",
+  "version": "1.0.9",
   "description": "ORBE - Gestão integrada (versão instalável para Windows)",
   "main": "main.js",
   "author": "ORBE",
@@ -49,10 +49,18 @@
       "allowToChangeInstallationDirectory": true,
       "createDesktopShortcut": true,
       "createStartMenuShortcut": true,
-      "shortcutName": "ORBE"
-    }
+      "shortcutName": "ORBE",
+      "artifactName": "ORBE-Setup-${version}.${ext}"
+    },
+    "publish": [
+      {
+        "provider": "generic",
+        "url": "https://github.com/orbepdv-ctrl/orbe-download/releases/latest/download"
+      }
+    ]
   },
   "dependencies": {
+    "electron-updater": "^6.3.9",
     "@whiskeysockets/baileys": "7.2.1",
     "pino": "^9.5.0",
     "qrcode": "^1.5.4"

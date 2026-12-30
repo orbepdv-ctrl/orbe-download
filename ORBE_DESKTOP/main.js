@@ -287,6 +287,24 @@ ipcMain.handle('waweb:conversa', (e, o) => {
 });
 ipcMain.handle('waweb:esconder', () => { try { waViewMostra(false); } catch (e) {} return true; });
 ipcMain.handle('waweb:encaixavel', () => { try { return !!require('electron').WebContentsView; } catch (e) { return false; } });
+// ---- 30/12: o PROGRAMA (esta parte instalada) também se atualiza sozinho ----
+// Baixa a versão nova em segundo plano e só instala quando o ORBE é FECHADO (nunca no meio de uma venda).
+// Vendas, fila sem internet, cadastros e WhatsApp ficam na pasta do usuário (AppData): a instalação não mexe neles.
+function atualizaPrograma() {
+  if (!app.isPackaged) return;
+  let au; try { au = require('electron-updater').autoUpdater; } catch (e) { return; }
+  au.autoDownload = true; au.autoInstallOnAppQuit = true; au.disableDifferentialDownload = true; au.allowDowngrade = false;
+  au.on('update-downloaded', i => {
+    const ver = (i && i.version) || '';
+    gravaCfg({ programaNovo: ver });
+    if (win && !win.isDestroyed()) win.webContents.send('upd:programa', { ver });
+  });
+  au.on('error', () => {}); // sem internet ou GitHub fora: tenta de novo mais tarde, sem incomodar
+  const confere = () => { try { au.checkForUpdates().catch(() => {}); } catch (e) {} };
+  setTimeout(confere, 60 * 1000);                 // 1 minuto depois de abrir
+  setInterval(confere, 4 * 60 * 60 * 1000);       // e de 4 em 4 horas
+}
+
 app.on('before-quit', () => { saindo = true; });
 
 const trava = app.requestSingleInstanceLock();
@@ -317,6 +335,7 @@ else {
       opcoes.avisa(s);
     } }) : opcoes);
     wa.aoIniciar();
+    try { atualizaPrograma(); } catch (e) {}
   });
   app.on('window-all-closed', () => { if (server) server.close(); try { if (loja) loja.parar(); } catch (e) {} app.quit(); });
 }
